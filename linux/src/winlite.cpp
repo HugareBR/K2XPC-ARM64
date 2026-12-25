@@ -121,6 +121,48 @@ BOOL SetProcessAffinityMask(HANDLE, DWORD_PTR m) { cpu_set_t c; CPU_ZERO(&c); fo
 struct Fiber { void* sp = nullptr; void* map = nullptr; size_t size = 0; void (*fn)(void*) = nullptr; void* arg = nullptr; };
 static thread_local Fiber* tl_fiber;
 extern "C" void winlite_switch(void** from, void* to);
+#if defined(__aarch64__) // x19 to x30, the low halves of v8 to v15, FPCR and FPSR
+__asm__(R"(
+    .text
+    .globl winlite_switch
+    .hidden winlite_switch
+    .type winlite_switch, %function
+winlite_switch:
+    sub sp, sp, #176
+    stp x19, x20, [sp, #0]
+    stp x21, x22, [sp, #16]
+    stp x23, x24, [sp, #32]
+    stp x25, x26, [sp, #48]
+    stp x27, x28, [sp, #64]
+    stp x29, x30, [sp, #80]
+    stp d8, d9, [sp, #96]
+    stp d10, d11, [sp, #112]
+    stp d12, d13, [sp, #128]
+    stp d14, d15, [sp, #144]
+    mrs x9, fpcr
+    mrs x10, fpsr
+    stp x9, x10, [sp, #160]
+    mov x9, sp
+    str x9, [x0]
+    mov sp, x1
+    ldp x19, x20, [sp, #0]
+    ldp x21, x22, [sp, #16]
+    ldp x23, x24, [sp, #32]
+    ldp x25, x26, [sp, #48]
+    ldp x27, x28, [sp, #64]
+    ldp x29, x30, [sp, #80]
+    ldp d8, d9, [sp, #96]
+    ldp d10, d11, [sp, #112]
+    ldp d12, d13, [sp, #128]
+    ldp d14, d15, [sp, #144]
+    ldp x9, x10, [sp, #160]
+    msr fpcr, x9
+    msr fpsr, x10
+    add sp, sp, #176
+    ret
+    .size winlite_switch, . - winlite_switch
+)");
+#else
 __asm__(R"(
     .text
     .globl winlite_switch
@@ -152,12 +194,17 @@ winlite_switch:
     .cfi_endproc
     .size winlite_switch, . - winlite_switch
 )");
+#endif
 __attribute__((noinline)) static Fiber*& cur_fiber() { __asm__ volatile(""); return tl_fiber; } // a fiber may go on on another thread: the thread's own place is looked up each time
 static void fiber_begin() { Fiber* f = cur_fiber(); f->fn(f->arg); fprintf(stderr, "a fiber returned from its function\n"); abort(); }
 void* ConvertThreadToFiberEx(void*, DWORD) { if (cur_fiber()) return cur_fiber(); return cur_fiber() = new Fiber; } BOOL ConvertFiberToThread() { Fiber*& f = cur_fiber(); if (!f) return FALSE; delete f; f = nullptr; return TRUE; } BOOL IsThreadAFiber() { return cur_fiber() != nullptr; } void* GetCurrentFiber() { return cur_fiber(); }
 void* CreateFiberEx(SIZE_T, SIZE_T reserve, DWORD, void (*fn)(void*), void* arg) {
     auto* f = new Fiber; f->size = (reserve + 4095) & ~(size_t)4095; f->map = mmap(nullptr, f->size, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE | MAP_STACK, -1, 0); if (f->map == MAP_FAILED) { from_errno(); delete f; return nullptr; } mprotect(f->map, 4096, PROT_NONE); madvise(f->map, f->size, MADV_NOHUGEPAGE); f->fn = fn; f->arg = arg;
+#if defined(__aarch64__)
+    void** top = (void**)((char*)f->map + f->size - 176); top[11] = (void*)fiber_begin; f->sp = top; return f; // as winlite_switch leaves it; the rest is zero, and so are the control words of a new thread
+#else
     void** sp = (void**)((char*)f->map + f->size); *--sp = nullptr; /* the return address of a function entered by a jump: the stack is 8 off 16 there */ *--sp = (void*)fiber_begin; for (int i = 0; i < 6; i++) *--sp = nullptr; --sp; ((uint32_t*)sp)[0] = 0x1F80; ((uint32_t*)sp)[1] = 0x37F; f->sp = sp; return f;
+#endif
 }
 void DeleteFiber(void* p) { auto* f = (Fiber*)p; if (f->map) munmap(f->map, f->size); delete f; }
 void SwitchToFiber(void* p) { Fiber* from = cur_fiber(), * to = (Fiber*)p; if (from == to) return; cur_fiber() = to; winlite_switch(&from->sp, to->sp); }
@@ -191,8 +238,22 @@ SIZE_T VirtualQuery(const void* a, MEMORY_BASIC_INFORMATION* m, SIZE_T) {
 
 // ---- faults
 static PVECTORED_EXCEPTION_HANDLER handlers[16]; static std::atomic<int> handler_n{ 0 }; static std::mutex handler_lock;
+#if defined(__aarch64__)
+// What the fault was, in the bits of x86's error code that are looked at below: 2 a write, 16 an instruction fetch
+static uint64_t fault_bits(const mcontext_t& m) {
+    const unsigned char* p = (const unsigned char*)m.__reserved, * e = p + sizeof m.__reserved;
+    while (p + 16 <= e) { uint32_t h[2]; memcpy(h, p, 8); if (!h[0] || h[1] < 16) break; if (h[0] == 0x45535201) { uint64_t esr; memcpy(&esr, p + 8, 8); const unsigned ec = esr >> 26 & 63; return ec == 0x20 || ec == 0x21 ? 16 : (ec == 0x24 || ec == 0x25) && esr >> 6 & 1 ? 2 : 0; } p += h[1]; }
+    return 0;
+}
+#endif
 static void on_signal(int sig, siginfo_t* si, void* uc) {
-    const int e = errno; auto& g = ((ucontext_t*)uc)->uc_mcontext.gregs; EXCEPTION_RECORD r{}; r.ExceptionAddress = (void*)g[REG_RIP]; EXCEPTION_POINTERS p{ &r, (CONTEXT*)uc };
+    const int e = errno;
+#if defined(__aarch64__)
+    const mcontext_t& mc = ((ucontext_t*)uc)->uc_mcontext; enum { REG_RIP, REG_RSP, REG_ERR }; const uint64_t g[3] = { mc.pc, mc.sp, fault_bits(mc) };
+#else
+    auto& g = ((ucontext_t*)uc)->uc_mcontext.gregs;
+#endif
+    EXCEPTION_RECORD r{}; r.ExceptionAddress = (void*)g[REG_RIP]; EXCEPTION_POINTERS p{ &r, (CONTEXT*)uc };
     if (sig == SIGSEGV || sig == SIGBUS) {
         r.ExceptionCode = EXCEPTION_ACCESS_VIOLATION; r.NumberParameters = 2; r.ExceptionInformation[0] = g[REG_ERR] & 16 ? 8 : g[REG_ERR] & 2 ? 1 : 0; r.ExceptionInformation[1] = (ULONG_PTR)si->si_addr;
         const uintptr_t sp = (uintptr_t)g[REG_RSP], at = (uintptr_t)si->si_addr; if (!ours(si->si_addr) && at + 65536 > sp && at < sp + 65536 && g[REG_ERR] & 2) r.ExceptionCode = EXCEPTION_STACK_OVERFLOW; // next to the stack pointer, on a page that is not there

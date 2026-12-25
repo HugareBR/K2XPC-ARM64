@@ -89,7 +89,7 @@ u32 line_read(u32 ea, void* out) {
     auto& w = res_word(ea);
     for (;;) {
         u32 v = res_version(w);
-        std::atomic_signal_fence(std::memory_order_seq_cst); copy128(out, g_mem + (ea & ~127u)); std::atomic_signal_fence(std::memory_order_seq_cst);
+        std::atomic_signal_fence(std::memory_order_seq_cst); copy128(out, g_mem + (ea & ~127u)); std::atomic_thread_fence(std::memory_order_acquire);
         if (!((w.load(std::memory_order_acquire) ^ v) & ~kResWaiters)) return v;
     }
 }
@@ -158,7 +158,13 @@ static void putlluc(SpuThread& t, u32 lsa, u32 ea) {
 
 // ---- DMA
 thread_local std::string* dbg_dma;
-static void transfer(SpuThread& t, bool put, u32 lsa, u32 ea, u32 size) {
+static void transfer_(SpuThread& t, bool put, u32 lsa, u32 ea, u32 size);
+static void transfer(SpuThread& t, bool put, u32 lsa, u32 ea, u32 size) { // in x86's order, as spu_transfer
+    if (put) std::atomic_thread_fence(std::memory_order_release);
+    transfer_(t, put, lsa, ea, size);
+    if (!put) std::atomic_thread_fence(std::memory_order_acquire);
+}
+static void transfer_(SpuThread& t, bool put, u32 lsa, u32 ea, u32 size) {
     if (!size) return; if (dbg_dma) { char b[64]; snprintf(b, sizeof b, " %s %X %08X %X;", put ? "P" : "G", lsa, ea, size); *dbg_dma += b; }
     lsa &= kSpuLsMask;
     if (size > 0x4000 || (size < 16 ? (size & (size - 1)) || ((lsa ^ ea) & 15) || (ea & (size - 1)) : ((size | lsa | ea) & 15)))

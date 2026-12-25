@@ -387,7 +387,7 @@ static S insn(u32 w) {
         S X = F("ctx.cr[%u]", a), Y = F("ctx.cr[%u]", b), D = F("ctx.cr[%u] = ", d);
         switch (xo) {
         case 16: case 528: return branch(w);
-        case 150: return "__atomic_signal_fence(__ATOMIC_SEQ_CST);";
+        case 150: return "__atomic_thread_fence(__ATOMIC_ACQUIRE);"; // isync: nothing but the compiler's order on x86, a barrier on ARM64
         case 0: return F("{ u32 t; __builtin_memcpy(&t, &ctx.cr[%u], 4); __builtin_memcpy(&ctx.cr[%u], &t, 4); }", (a >> 2) * 4, (d >> 2) * 4);
         case 257: return D + X + " & " + Y + ";";
         case 449: return D + X + " | " + Y + ";";

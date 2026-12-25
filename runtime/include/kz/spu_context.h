@@ -124,11 +124,13 @@ __declspec(noinline) inline void spu_transfer(SpuContext& c, uint32_t cmd) {
     const SpuMfcParams& p = c.mfc; const uint32_t n = p.size, kind = cmd & 0xfc, how = cmd & 3;
     if (!c.mem || c.busy || (kind != 0x20 && kind != 0x40) || how == 3 || p.eah || p.tag > 31 || ((p.lsa | p.eal | n) & 15) || n < 32 || n > 0x4000 || (p.lsa & kSpuLsMask) + n > kSpuLsSize) return spu_mfc_command(c, cmd);
     uint8_t* l = c.ls + (p.lsa & kSpuLsMask), * g = c.mem + p.eal; const bool put = kind == 0x20; uint8_t* d = put ? g : l; const uint8_t* s = put ? l : g;
+    if (put) __atomic_thread_fence(__ATOMIC_RELEASE); // DMA in x86's order: a flag is never seen before what was put ahead of it. No instruction there
     if (n > 1024) __builtin_memcpy(d, s, n);
     else {
         uint32_t i = 0; for (; i + 64 <= n; i += 64) { __m256i a = _mm256_loadu_si256((const __m256i*)(s + i)), b = _mm256_loadu_si256((const __m256i*)(s + i + 32)); _mm256_storeu_si256((__m256i*)(d + i), a); _mm256_storeu_si256((__m256i*)(d + i + 32), b); }
         for (; i < n; i += 16) _mm_storeu_si128((__m128i*)(d + i), _mm_loadu_si128((const __m128i*)(s + i)));
     }
+    if (!put) __atomic_thread_fence(__ATOMIC_ACQUIRE);
     if (put) { // see lines_written in the runtime
         __asm__ volatile("" : : : "memory"); const __m256i a = _mm256_load_si256((const __m256i*)c.sleep_on), b = _mm256_load_si256((const __m256i*)c.sleep_on + 1);
         if (const __m256i o = _mm256_or_si256(a, b); !_mm256_testz_si256(o, o)) [[unlikely]] spu_lines_written(p.eal, n);

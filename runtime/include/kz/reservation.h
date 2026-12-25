@@ -55,6 +55,9 @@ __forceinline uint32_t res_version(ResWord& w) {
 __forceinline bool res_lock_if(ResWord& w, uint32_t& v) {
     uint32_t cur = v;
     while (!__atomic_compare_exchange_n(res_raw(w), &cur, cur | kResLocked, false, __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST)) if ((cur ^ v) & ~kResWaiters) return false;
+#if defined(__aarch64__)
+    __atomic_thread_fence(__ATOMIC_SEQ_CST); // the exchange orders later stores after its load only, not after its store
+#endif
     v = cur; return true;
 }
 __forceinline void res_unlock(ResWord& w, uint32_t v, bool changed) {

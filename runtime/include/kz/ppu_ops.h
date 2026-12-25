@@ -10,6 +10,19 @@
 KZ_INL u16 bs(u16 v) { return __builtin_bswap16(v); }
 KZ_INL u32 bs(u32 v) { return __builtin_bswap32(v); }
 KZ_INL u64 bs(u64 v) { return __builtin_bswap64(v); }
+#if defined(__aarch64__) && defined(KZ_RUNTIME)
+// The runtime counts on x86's order of loads and stores. Guest addresses may be unaligned, which the ordered instructions do not take across 16 bytes.
+template <class T> KZ_INL T ld_ordered(const u8* p) { if (!((uintptr_t)p & (sizeof(T) - 1))) return __atomic_load_n((const T*)p, __ATOMIC_ACQUIRE); T v = *(const volatile T*)p; __atomic_thread_fence(__ATOMIC_ACQUIRE); return v; }
+template <class T> KZ_INL void st_ordered(u8* p, T v) { if (!((uintptr_t)p & (sizeof(T) - 1))) { __atomic_store_n((T*)p, v, __ATOMIC_RELEASE); return; } __atomic_thread_fence(__ATOMIC_RELEASE); *(volatile T*)p = v; }
+KZ_INL u8 ld8(u8* p) { return ld_ordered<u8>(p); }
+KZ_INL u16 ld16(u8* p) { return bs(ld_ordered<u16>(p)); }
+KZ_INL u32 ld32(u8* p) { return bs(ld_ordered<u32>(p)); }
+KZ_INL u64 ld64(u8* p) { return bs(ld_ordered<u64>(p)); }
+KZ_INL void st8(u8* p, u8 v) { st_ordered<u8>(p, v); }
+KZ_INL void st16(u8* p, u16 v) { st_ordered<u16>(p, bs(v)); }
+KZ_INL void st32(u8* p, u32 v) { st_ordered<u32>(p, bs(v)); }
+KZ_INL void st64(u8* p, u64 v) { st_ordered<u64>(p, bs(v)); }
+#else
 KZ_INL u8 ld8(u8* p) { return *(volatile u8*)p; }
 KZ_INL u16 ld16(u8* p) { return bs((u16)*(volatile u16*)p); }
 KZ_INL u32 ld32(u8* p) { return bs((u32)*(volatile u32*)p); }
@@ -18,6 +31,7 @@ KZ_INL void st8(u8* p, u8 v) { *(volatile u8*)p = v; }
 KZ_INL void st16(u8* p, u16 v) { *(volatile u16*)p = bs(v); }
 KZ_INL void st32(u8* p, u32 v) { *(volatile u32*)p = bs(v); }
 KZ_INL void st64(u8* p, u64 v) { *(volatile u64*)p = bs(v); }
+#endif
 // Single precision loads and stores rearrange bits. They never round, and signalling NaNs (or integers that look like
 // one) pass through unchanged, which an x86 conversion would not do.
 KZ_INL double ldf32(u8* p) {
@@ -121,7 +135,13 @@ KZ_INL void fcmp(PPUContext& c, int f, double a, double b) {
     c.cr[f * 4] = a < b; c.cr[f * 4 + 1] = a > b; c.cr[f * 4 + 2] = a == b; c.cr[f * 4 + 3] = a != a || b != b;
 }
 KZ_INL double to_s(double v) { return (double)(float)v; }
-KZ_INL double fma_(double a, double c, double b) { return _mm_cvtsd_f64(_mm_fmadd_sd(_mm_set_sd(a), _mm_set_sd(c), _mm_set_sd(b))); }
+KZ_INL double fma_(double a, double c, double b) {
+#if defined(__aarch64__)
+    return __builtin_fma(a, c, b); // SIMDe's scalar form rounds twice
+#else
+    return _mm_cvtsd_f64(_mm_fmadd_sd(_mm_set_sd(a), _mm_set_sd(c), _mm_set_sd(b)));
+#endif
+}
 // Single precision multiply-add. Rounding to double first and to single afterwards is wrong when the double result sits
 // exactly between two singles, so decide those cases from the part that the first rounding dropped.
 inline __declspec(noinline) double fmas_tie(double a, double c, double b, double r) {

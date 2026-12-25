@@ -128,7 +128,12 @@ std::string narrow(const wchar_t* s, size_t n = (size_t)-1); int _putenv_s(const
 #define __popcnt64 __builtin_popcountll
 static inline uint64_t kz_umul128(uint64_t a, uint64_t b, unsigned long long* hi) { unsigned __int128 r = (unsigned __int128)a * b; *hi = (unsigned long long)(r >> 64); return (uint64_t)r; }
 #define _umul128 kz_umul128
+#if defined(__aarch64__)
+static inline unsigned char kz_cmpxchg128(volatile long long* p, long long hi, long long lo, long long* want) {
+    unsigned __int128 e, d = (unsigned __int128)(uint64_t)hi << 64 | (uint64_t)lo; memcpy(&e, want, 16); const bool ok = __atomic_compare_exchange_n((unsigned __int128*)p, &e, d, false, __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST); if (!ok) memcpy(want, &e, 16); return ok; }
+#else
 static inline unsigned char kz_cmpxchg128(volatile long long* p, long long hi, long long lo, long long* want) { unsigned char ok; __asm__ __volatile__("lock cmpxchg16b %1" : "=@ccz"(ok), "+m"(*(volatile __int128*)p), "+a"(want[0]), "+d"(want[1]) : "b"(lo), "c"(hi) : "memory"); return ok; }
+#endif
 #define _InterlockedCompareExchange128 kz_cmpxchg128
 static inline unsigned char kz_bsf(DWORD* i, uint32_t v) { if (!v) return 0; *i = (DWORD)__builtin_ctz(v); return 1; }
 #define _countof(a) (sizeof(a) / sizeof *(a))

@@ -10,5 +10,7 @@ with open(out + '/exports.cpp', 'w', newline='\n') as f:
     f.write(f'const unsigned kz_exports_count = {len(names)};\nvoid (*const kz_exports[])(PPUContext& __restrict ctx, uint8_t* base) = {{\n' + ''.join(f'    {n},\n' for n in names) + '};\n')
 with open(out + '/trampolines.S', 'w', newline='\n') as f:
     f.write('.text\n'); slots = '.bss\n.balign 8\n.globl kz_export_slots\nkz_export_slots:\n'
-    for i, n in enumerate(names): s = f'_Z{len(n)}{n}R10PPUContextPh'; f.write(f'.globl {s}\n.type {s},@function\n{s}: jmp *kz_export_slots+{i * 8}(%rip)\n.size {s},.-{s}\n')
-    f.write(slots + f'.zero {len(names) * 8}\n.section .rodata\n.balign 4\n.globl kz_export_slots_count\nkz_export_slots_count: .long {len(names)}\n.section .note.GNU-stack,"",@progbits\n')
+    arm = len(sys.argv) > 3 and sys.argv[3] == 'aarch64'
+    for i, n in enumerate(names) if arm else (): s = f'_Z{len(n)}{n}R10PPUContextPh'; f.write(f'.globl {s}\n.type {s},%function\n{s}: adrp x16, kz_export_slots+{i * 8}\n ldr x16, [x16, :lo12:kz_export_slots+{i * 8}]\n br x16\n.size {s},.-{s}\n')
+    for i, n in enumerate(names) if not arm else (): s = f'_Z{len(n)}{n}R10PPUContextPh'; f.write(f'.globl {s}\n.type {s},@function\n{s}: jmp *kz_export_slots+{i * 8}(%rip)\n.size {s},.-{s}\n')
+    f.write(slots + f'.zero {len(names) * 8}\n.section .rodata\n.balign 4\n.globl kz_export_slots_count\nkz_export_slots_count: .long {len(names)}\n.section .note.GNU-stack,"",%progbits\n')
