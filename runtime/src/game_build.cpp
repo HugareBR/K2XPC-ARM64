@@ -244,8 +244,9 @@ bool game_build_run(GameBuild& b) {
         return fail("compiling ppu_funcs.h failed (" + std::to_string(r) + "):\n" + tail(work / "ppu_pch.log"));
 #else
 #if defined(__aarch64__)
-    // sdk/arm: SIMDe and what stands for immintrin.h. SIMDe wants a few headers of the C library, so those of the system are used here
-    const std::wstring common = L" -std=c++20 -O2 -DNDEBUG -march=armv8.4-a -ffp-contract=off -fno-strict-aliasing -fno-math-errno -fPIC -fvisibility=hidden -fno-exceptions -fno-rtti -fno-stack-protector -DKZ_GAME_DLL -Wno-unused-label -Wno-unused-variable -I" + q(T / "sdk/arm") + L" -I" + q(T / "sdk/include") + L" -include " + q(T / "sdk/game/prefix.h");
+    // sdk/arm: SIMDe and what stands for immintrin.h. SIMDe wants a few headers of the C and C++ libraries: the AppImage brings them in sdk/sysroot, since most devices have none. Without that folder those of the system are used
+    std::wstring sysroot; if (const fs::path h = T / "sdk/sysroot/usr/include"; fs::is_directory(h)) sysroot = L" -nostdinc++ -nostdlibinc -isystem " + q(h / "c++/14") + L" -isystem " + q(h / "aarch64-linux-gnu/c++/14") + L" -isystem " + q(h / "aarch64-linux-gnu") + L" -isystem " + q(h);
+    const std::wstring common = L" -std=c++20 -O2 -DNDEBUG -march=armv8.4-a -ffp-contract=off -fno-strict-aliasing -fno-math-errno -fPIC -fvisibility=hidden -fno-exceptions -fno-rtti -fno-stack-protector -DKZ_GAME_DLL -Wno-unused-label -Wno-unused-variable -I" + q(T / "sdk/arm") + sysroot + L" -I" + q(T / "sdk/include") + L" -include " + q(T / "sdk/game/prefix.h");
 #else
     const std::wstring common = L" -std=c++20 -O2 -DNDEBUG -march=x86-64-v3 -ffp-contract=off -fno-strict-aliasing -fno-math-errno -fPIC -fvisibility=hidden -fno-exceptions -fno-rtti -fno-stack-protector -DKZ_GAME_DLL -D__MM_MALLOC_H -Wno-unused-label -Wno-unused-variable -nostdlibinc -I" + q(T / "sdk/game") + L" -I" + q(T / "sdk/include") + L" -include " + q(T / "sdk/game/prefix.h");
 #endif

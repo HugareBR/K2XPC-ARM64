@@ -1,0 +1,9 @@
+#!/bin/sh
+# K2XPC's ARM64 AppImage starts here. Everything it writes goes to ~/K2XPC (KZ_SDK_ROOT chooses another folder).
+here=$(dirname "$(readlink -f "$0")")
+# The code is built for ARMv8.4: a processor without it would end with "Illegal instruction"
+if ! grep -qw uscat /proc/cpuinfo || ! grep -qw ilrcpc /proc/cpuinfo; then
+    m="K2XPC needs an ARMv8.4 processor or newer (Snapdragon 8 Gen 1 or later). This one is older."
+    echo "$m" >&2; command -v zenity > /dev/null && zenity --error --text="$m"; exit 1
+fi
+exec "$here/k2xpc/K2XPC" "$@"

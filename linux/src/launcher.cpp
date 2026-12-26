@@ -138,14 +138,14 @@ struct Page {
         case Status::no_eboot: return L"Update 1.29 is there, but its USRDIR/EBOOT.elf is missing: decrypt its EBOOT.BIN with your own tools and save it as USRDIR/EBOOT.elf.";
         case Status::no_update_data: return !i.detail.empty() ? bad(L"Putting 1.29 and 1.28 together failed: " + wide(i.detail)) : L"The game and update 1.29 are there. Update 1.28's data is missing: put the extracted 1.28 update in the data folder, then SCAN AGAIN.";
         case Status::encrypted: return bad(L"The update's EBOOT is still encrypted. Decrypt it with your own tools and save it as USRDIR/EBOOT.elf. K2XPC does not decrypt anything."); case Status::not_elf: return bad(L"EBOOT.elf is not a PS3 executable."); case Status::other_copy: return bad(L"This EBOOT is not the one K2XPC is made for: it needs the decrypted EBOOT of update 1.29 (Europe, USA or Asia).");
-        case Status::needs_build: return L"Everything is there. The game's code is now built from your copy, once: about ten minutes on a Steam Deck. Keep it plugged in and awake. Nothing is downloaded, and nothing of the game leaves this machine.";
+        case Status::needs_build: return L"Everything is there. The game's code is now built from your copy, once: about seven minutes on a Snapdragon 8 Elite. Keep it plugged in and awake. Nothing is downloaded, and nothing of the game leaves this machine.";
         case Status::build_failed: return bad(L"Building failed: " + wide(i.detail)); case Status::needs_shaders: return L"The game code is built. The shaders have to be prepared again: about a minute, then nothing waits for them while you play.";
         case Status::ready: rgb = UI_GREEN; return i.note.empty() ? L"Ready to play." : L"Ready to play. " + wide(i.note); default: return L"";
         }
     }
     void draw(const Info& i) {
         u.page(); if (art_of != i.ps3_game) { art_of = i.ps3_game; std::ifstream f(i.ps3_game / "ICON0.PNG", std::ios::binary); art.assign(std::istreambuf_iterator<char>(f), {}); }
-        u.box(64, 44, 72, 128, UI_RED); u.text(Face::bold, 54, 92, 34, L"K2XPC", UI_WHITE); u.text(Face::regular, 20, 94, 100, L"Killzone 2 on Steam Deck, from your own copy", UI_GREY); if (!art.empty()) u.picture(art, 1000, 40, 216, 119);
+        u.box(64, 44, 72, 128, UI_RED); u.text(Face::bold, 54, 92, 34, L"K2XPC", UI_WHITE); u.text(Face::regular, 20, 94, 100, L"Killzone 2 on ARM64 Linux, from your own copy", UI_GREY); if (!art.empty()) u.picture(art, 1000, 40, 216, 119);
         float y = 176; auto row = [&](const wchar_t* name, int mark, const std::wstring& v) { u.text(Face::bold, 18, 64, y + 2, name, 0x85857D); if (mark) u.text(Face::bold, 20, 236, y, mark > 0 ? L"\x2713" : L"\x2717", mark > 0 ? UI_GREEN : UI_BAD); u.lines(Face::regular, 20, 264, y, 950, 1, v, mark < 0 ? UI_GREY : UI_WHITE); y += 34; };
         if (i.status != Status::checking) {
             const bool game = !i.ps3_game.empty() && i.status != Status::bad_archive && i.status != Status::other_disc, data = i.have_update && i.status != Status::no_update_data; row(L"GAME", game ? 1 : -1, i.ps3_game.empty() ? L"not found" : shown(i.folder)); row(L"UPDATE 1.29", i.have_update ? 1 : -1, i.have_update ? shown(i.update) : L"not found");

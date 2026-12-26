@@ -28,7 +28,14 @@
 namespace fs = std::filesystem;
 
 namespace {
-constexpr const char* kFrom = "https://github.com/dodoflump/K2XPC/releases/download/";
+#if defined(__aarch64__) && !defined(_WIN32)
+#define KZ_UPDATE_REPO "HugareBR/K2XPC-ARM64"
+#define KZ_UPDATE_FILE "K2XPC-aarch64.AppImage"
+#else
+#define KZ_UPDATE_REPO "dodoflump/K2XPC"
+#define KZ_UPDATE_FILE "K2XPC-x86_64.AppImage"
+#endif
+constexpr const char* kFrom = "https://github.com/" KZ_UPDATE_REPO "/releases/download/";
 #ifdef _WIN32
 constexpr const wchar_t* kList = L"https://api.github.com/repos/dodoflump/K2XPC/releases?per_page=30";
 std::wstring wide(const std::string& s) { if (s.empty()) return {}; const int n = MultiByteToWideChar(CP_UTF8, 0, s.data(), (int)s.size(), nullptr, 0); std::wstring w(n, 0); MultiByteToWideChar(CP_UTF8, 0, s.data(), (int)s.size(), w.data(), n); return w; }
@@ -47,7 +54,7 @@ bool fetch(const std::wstring& url, const std::function<bool(const u8*, size_t)>
 
 std::string asset_name(const std::string& version) { return "K2XPC-" + version + ".zip"; }
 #else
-constexpr const char* kList = "https://api.github.com/repos/dodoflump/K2XPC/releases?per_page=30"; std::string asset_name(const std::string&) { return "K2XPC-x86_64.AppImage"; }
+constexpr const char* kList = "https://api.github.com/repos/" KZ_UPDATE_REPO "/releases?per_page=30"; std::string asset_name(const std::string&) { return KZ_UPDATE_FILE; }
 }
 #include "updater.inc"
 namespace {
