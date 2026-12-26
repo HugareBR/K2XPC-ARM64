@@ -131,8 +131,8 @@ struct Page {
         rgb = UI_AMBER; const auto bad = [&](std::wstring s) { rgb = UI_BAD; return s; };
         switch (i.status) {
         case Status::checking: return L"Looking through the data folder\x2026"; case Status::combining: return L"Putting update 1.29 and 1.28's data together\x2026";
-        case Status::no_folder: case Status::no_game: return L"Put your own copy of Killzone 2 in the data folder: the game (the folder that holds PS3_GAME), update 1.29 with its decrypted EBOOT.elf, and update 1.28's data. Then SCAN AGAIN. If they are somewhere else, on an SD card for example, CHOOSE FOLDER.";
-        case Status::iso_problem: return bad(L".iso files cannot be opened on Linux yet. Copy the files out of \"" + wide(utf8(i.iso.filename())) + L"\" into a folder in the data folder, then SCAN AGAIN."); case Status::bad_archive: return bad(wide(i.detail));
+        case Status::no_folder: case Status::no_game: return L"Put your own copy of Killzone 2 in the data folder: the game (the folder that holds PS3_GAME, or a decrypted .iso), update 1.29 with its decrypted EBOOT.elf, and update 1.28's data. Then SCAN AGAIN. If they are somewhere else, on an SD card for example, CHOOSE FOLDER.";
+        case Status::iso_problem: case Status::bad_archive: return bad(wide(i.detail));
         case Status::other_disc: return bad(L"This disc is " + wide(i.sfo.title_id) + L". K2XPC is made for the European (BCES00081), USA (BCUS98116) and Asian (BCAS20066) discs of Killzone 2.");
         case Status::no_update: return !i.detail.empty() ? bad(L"The game is there, but not update 1.29: " + wide(i.detail) + L".") : L"The game is there. Update 1.29 is missing: put it (a folder with USRDIR and its decrypted EBOOT.elf) in the data folder, then SCAN AGAIN.";
         case Status::no_eboot: return L"Update 1.29 is there, but its USRDIR/EBOOT.elf is missing: decrypt its EBOOT.BIN with your own tools and save it as USRDIR/EBOOT.elf.";
@@ -148,7 +148,7 @@ struct Page {
         u.box(64, 44, 72, 128, UI_RED); u.text(Face::bold, 54, 92, 34, L"K2XPC", UI_WHITE); u.text(Face::regular, 20, 94, 100, L"Killzone 2 on ARM64 Linux, from your own copy", UI_GREY); if (!art.empty()) u.picture(art, 1000, 40, 216, 119);
         float y = 176; auto row = [&](const wchar_t* name, int mark, const std::wstring& v) { u.text(Face::bold, 18, 64, y + 2, name, 0x85857D); if (mark) u.text(Face::bold, 20, 236, y, mark > 0 ? L"\x2713" : L"\x2717", mark > 0 ? UI_GREEN : UI_BAD); u.lines(Face::regular, 20, 264, y, 950, 1, v, mark < 0 ? UI_GREY : UI_WHITE); y += 34; };
         if (i.status != Status::checking) {
-            const bool game = !i.ps3_game.empty() && i.status != Status::bad_archive && i.status != Status::other_disc, data = i.have_update && i.status != Status::no_update_data; row(L"GAME", game ? 1 : -1, i.ps3_game.empty() ? L"not found" : shown(i.folder)); row(L"UPDATE 1.29", i.have_update ? 1 : -1, i.have_update ? shown(i.update) : L"not found");
+            const bool game = !i.ps3_game.empty() && i.status != Status::bad_archive && i.status != Status::other_disc, data = i.have_update && i.status != Status::no_update_data; row(L"GAME", game ? 1 : -1, i.ps3_game.empty() ? L"not found" : shown(i.iso.empty() ? i.folder : i.iso)); row(L"UPDATE 1.29", i.have_update ? 1 : -1, i.have_update ? shown(i.update) : L"not found");
             row(L"1.28 DATA", data ? 1 : -1, data ? shown(i.data.empty() ? i.update : i.data) : L"not found"); const std::string have = dlc_list(i.dlc, 0), locked = dlc_list(i.dlc, 1), odd = dlc_list(i.dlc, 2);
             row(L"MAP PACKS", have.empty() ? 0 : 1, have.empty() && locked.empty() && odd.empty() ? L"none (optional)" : wide((have.empty() ? "" : have) + (locked.empty() ? "" : (have.empty() ? "" : "; ") + ("still encrypted, not used: " + locked)) + (odd.empty() ? "" : ((have + locked).empty() ? "" : "; ") + ("damaged, not used: " + odd))));
         }

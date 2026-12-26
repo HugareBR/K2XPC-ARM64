@@ -81,6 +81,5 @@ fs::path iso_open(const fs::path& iso, std::string& why) {
     close_disk(); why = "its files cannot be seen"; return {};
 }
 #else
-fs::path iso_open(const fs::path&, std::string& why) { why = "disc images cannot be opened on Linux yet: copy the files out of the .iso"; return {}; }
-void iso_close() {}
+#include "iso_open.inc"
 #endif

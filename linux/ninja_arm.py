@@ -1,7 +1,7 @@
 """linux/ninja_arm.py: writes build/arm/build.ninja, the native ARM64 Linux build (docs/ARM64.md). Run from the root of the tree on an ARM64 Linux with clang, lld, SDL 3, FreeType, fontconfig, libpng and glslc."""
 import glob, os, re, subprocess, sys
 W = 'dialogs display_sync ds4 launcher profile ps3pad sampler'.split(); O = os.environ.get('KZ_OUT', 'build/arm'); REL = 'KZ_RELEASE' in os.environ; D = 'build/rel/deps' if REL else 'build/deps'; CC = '-19' if REL else ''; os.makedirs(O + '/gen', exist_ok=True)
-VERSION = re.search(r'"FileVersion",\s*"([0-9]+\.[0-9]+\.[0-9]+)', open('runtime/res/k2xpc.rc', encoding='utf-8', errors='ignore').read())[1]
+VERSION = re.search(r'"FileVersion",\s*"([0-9]+\.[0-9]+\.[0-9]+)', open('runtime/res/k2xpc.rc', encoding='utf-8', errors='ignore').read())[1] + '.1'  # the fourth number counts the ARM64 releases of one K2XPC version
 subprocess.check_call([sys.executable, 'linux/game/exports.py', 'runtime/game/k2xpc_game.def', O + '/gen', 'aarch64'])
 pk = subprocess.check_output(['pkg-config', '--cflags', 'freetype2', 'fontconfig', 'libpng'] + ([] if REL else ['sdl3']), text=True).strip() + (f' -isystem {D}/sdl/include -isystem {D}/vkinc' if REL else '')
 CF = (f'-Ilinux/arm -isystem build/deps/simde -isystem {D}/ffmpeg/include -isystem build/deps/spirv/include {pk} -include linux/include/keywords.h -std=c++20 -O2 -g1 -fno-pie -fno-autolink -march=armv8.4-a -ffp-contract=off -fno-strict-aliasing -ffunction-sections -fdata-sections -pthread -Wall '

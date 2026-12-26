@@ -1,25 +1,59 @@
 # K2XPC for ARM64 Linux
 
+**English** · [Português](README.pt-BR.md)
+
 A native ARM64 Linux build of [K2XPC](https://github.com/dodoflump/K2XPC) by dodoflump, which plays **Killzone 2** from your own copy of the game.
 No FEX, no Proton, no PS3 emulator.
 
 **Unofficial and in beta: expect bugs.** Please report problems of this build here, not to the K2XPC project.
 
-> Nothing of the game is included. You need your own copy.
+> Nothing of the game is included, downloaded or decrypted. You need your own copy.
 
 ## What you need
 
 - An ARM64 Linux device with a **Snapdragon 8 Gen 1 or newer** (ARMv8.4) and a Vulkan driver (Mesa Turnip on Adreno), with glibc 2.38 or newer.
-- Your own Killzone 2 files, exactly as K2XPC needs them: the game, update 1.29 with its decrypted `EBOOT.elf`, and update 1.28's data.
-  See [What you need](https://github.com/dodoflump/K2XPC#what-you-need) in the K2XPC README.
-  `.iso` files cannot be opened on Linux: copy the files out of them first. K2XPC does not decrypt anything.
 - About 300 MB of free space, plus the game files.
+- Your own Killzone 2: Europe (BCES00081), USA (BCUS98116) or Asia (BCAS20066), in the formats below.
+
+## Supported files
+
+Everything has to be **decrypted already**, with your own tools.
+
+| What | Supported format | Needed? |
+|---|---|---|
+| The game | A **folder** that holds `PS3_GAME`, or a decrypted **`.iso`** (since 1.1.0.1) | Yes |
+| Update 1.29 | A folder with `USRDIR/EBOOT.elf` | Yes |
+| Update 1.28's data | `added_data_ps3.psarc` and `patch_data_ps3` | Yes (the Asian version uses its own) |
+| DLC map packs | `dlc_1_data_ps3.psarc`, `dlc_2_data_ps3.psarc`, `dlc_3_data_ps3.psarc` | Optional |
+
+| Not supported | What to do |
+|---|---|
+| Encrypted `.iso` | Decrypt it first |
+| `.pkg` | Extract it first |
+| `.zip`, `.rar`, `.7z` | Unpack them first |
+| `EBOOT.BIN` | Decrypt it and save it as `EBOOT.elf` |
+| `.edat` that is still encrypted | Decrypt it to `.psarc` |
+
+Do not unpack the `.psarc` files: they are used as they are. An `.iso` is read directly, without being unpacked, so it takes no extra space. It needs FUSE (`fusermount3`), which nearly every Linux has.
+
+An example of the folder. The names of the outer folders do not matter:
+
+```
+UPDATE AND GAME DATA HERE/
+├── my game.iso                 (or a folder with PS3_GAME in it)
+└── BCUS98116/
+    └── USRDIR/
+        ├── EBOOT.elf
+        ├── added_data_ps3.psarc
+        ├── patch_data_ps3
+        └── dlc_1_data_ps3.psarc    (optional)
+```
 
 ## Install
 
 1. Download `K2XPC-aarch64.AppImage` from the [Releases page](../../releases/latest) and make it executable: `chmod +x K2XPC-aarch64.AppImage`
 2. Start it once. It makes `~/K2XPC` with the folder `UPDATE AND GAME DATA HERE`.
-3. Put your game files there, or use **CHOOSE FOLDER** if they are somewhere else (an SD card, for example).
+3. Put your game files there and press **SCAN AGAIN**, or use **CHOOSE FOLDER** if they are somewhere else (an SD card, for example). The screen shows what was found and what is missing.
 4. Press **BUILD GAME CODE**. It runs once and takes about 7 minutes on a Snapdragon 8 Elite. Keep the device plugged in and awake.
 5. Press **PLAY**. **ADD TO STEAM** puts it in your Steam library for Game Mode.
 

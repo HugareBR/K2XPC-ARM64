@@ -29,7 +29,7 @@ It keeps away when the player has set a clock of their own or a power limit belo
 
 **Updates**, as on Windows (K2XPC.md, "Updating"): the setup screen looks up the newest release when it opens, and with CHECK FOR UPDATES; UPDATE TO <version> downloads the new AppImage beside the old one, checks size and SHA-256, puts it in its place under the same name (so the entry in Steam stays right) and starts it. WHAT CHANGED shows the notes. Only releases with a file named exactly `K2XPC-x86_64.AppImage` count. The system's `curl` does the https. `linux/include/updater.inc`.
 
-Not there on Linux, and said so where it matters: opening `.iso` files (copy the files out), the PS3 controller's driver setup (Linux has a driver of its own).
+Not there on Linux, and said so where it matters: opening `.iso` files (copy the files out; the ARM64 version opens them, ARM64.md), the PS3 controller's driver setup (Linux has a driver of its own).
 
 ## How it is made
 

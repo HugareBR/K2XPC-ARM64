@@ -9,8 +9,11 @@ The Linux version (STEAMDECK.md) built natively for ARM64: no FEX, Box64 or Prot
 | Fibers and faults | `linux/src/winlite.cpp` |
 | The game module's trampolines | `linux/game/exports.py` |
 | Depth bias on Adreno | `runtime/src/gpu/state.cpp` |
+| Decrypted `.iso` files, shown as a read-only folder through FUSE | `linux/include/iso_open.inc`, `tests/iso/test.cpp` |
 
 Everything is built with `-march=armv8.4-a`: Snapdragon 8 Gen 1 and newer. `AppRun` says so on an older processor.
+
+Versions have four numbers: the first three are K2XPC's, the fourth counts the ARM64 releases (`linux/ninja_arm.py`).
 
 ## Building the AppImage
 
